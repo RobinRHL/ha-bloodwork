@@ -187,7 +187,8 @@ class BlutwerteOptionsFlow(OptionsFlow):
                 errors["base"] = "import_failed"
                 details = f"Datei nicht lesbar: {err}"
             else:
-                parsed = parse_table(table, data.marker_info, data.custom_markers)
+                table, comments = table
+                parsed = parse_table(table, data.marker_info, data.custom_markers, comments=comments)
                 if parsed.errors:
                     errors["base"] = "import_failed"
                     details = format_errors(parsed.errors, limit=10, sep="\n- ")
@@ -230,7 +231,7 @@ class BlutwerteOptionsFlow(OptionsFlow):
         )
 
 
-def _read_upload(hass, file_id: str) -> list[list]:
+def _read_upload(hass, file_id: str):
     """Im Executor: hochgeladene Datei lesen; HA löscht sie danach selbst."""
     with process_uploaded_file(hass, file_id) as path:
         return read_table(path)

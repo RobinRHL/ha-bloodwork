@@ -87,7 +87,11 @@
         "transferrinsaettigung": "Transferrinsättigung",
         "vitamin_d": "Vitamin D (25-OH)",
         "vitamin_b12": "Vitamin B12",
-        "folsaeure": "Folsäure",
+        "folsaeure": "Folsäure (B9)",
+        "omega3_index": "Omega-3-Index",
+        "magnesium_vollblut": "Magnesium (Vollblut)",
+        "zink_vollblut": "Zink (Vollblut)",
+        "zink": "Zink (Serum)",
         "tsh": "TSH",
         "ft3": "fT3",
         "ft4": "fT4",
@@ -98,20 +102,44 @@
         "ldl": "LDL-Cholesterin",
         "hdl": "HDL-Cholesterin",
         "triglyceride": "Triglyceride",
+        "lpa": "Lp(a)",
+        "apob": "Apolipoprotein B",
         "kreatinin": "Kreatinin",
         "egfr": "eGFR",
+        "cystatin_c": "Cystatin C",
         "harnsaeure": "Harnsäure",
         "gpt": "GPT (ALT)",
         "got": "GOT (AST)",
         "ggt": "Gamma-GT",
+        "ap": "Alkalische Phosphatase (AP)",
+        "bilirubin": "Bilirubin gesamt",
+        "albumin": "Albumin",
         "ck": "CK",
+        "lipase": "Lipase",
         "crp": "CRP",
         "natrium": "Natrium",
         "kalium": "Kalium",
         "calcium": "Calcium",
-        "magnesium": "Magnesium",
-        "testosteron": "Testosteron",
+        "magnesium": "Magnesium (Serum)",
+        "testosteron": "Testosteron gesamt",
+        "freies_testosteron": "Freies Testosteron",
+        "shbg": "SHBG",
+        "oestradiol": "Östradiol (E2)",
+        "lh": "LH",
+        "fsh": "FSH",
         "psa": "PSA"
+      }
+    },
+    "ref_mode": {
+      "options": {
+        "labor": "Laborreferenz",
+        "optimal": "Zielbereich (Optimalwerte)"
+      }
+    },
+    "kind": {
+      "options": {
+        "normal": "Normbereich",
+        "optimal": "Zielbereich"
       }
     }
   },
@@ -200,6 +228,10 @@
           "name": "Wert",
           "description": "Welcher Blutwert. Eigene Werte: Schlüssel eintippen, z. B. omega3_index."
         },
+        "kind": {
+          "name": "Art",
+          "description": "Normbereich (Labor) oder Zielbereich (Optimalwerte)."
+        },
         "low": {
           "name": "Untere Grenze",
           "description": "Leer lassen = keine untere Grenze. Beide leer = Standard wiederherstellen."
@@ -247,6 +279,14 @@
         "skip_duplicates": {
           "name": "Doppelte überspringen",
           "description": "Einträge mit gleichem Wert, Datum, Quelle und Messwert nicht erneut importieren."
+        },
+        "ref_mode": {
+          "name": "Ref.-Spalten bedeuten",
+          "description": "Laborreferenz pro Befund oder Zielbereich (Optimalwerte) pro Wert."
+        },
+        "replace": {
+          "name": "Alles ersetzen",
+          "description": "Vorhandene Einträge dieser Person vorher löschen (Neuimport)."
         }
       }
     },
@@ -289,7 +329,7 @@
       "message": "Unbekannter Wert '{marker}'. Für eigene Werte bitte Name und Einheit angeben."
     },
     "unit_mismatch": {
-      "message": "Einheit '{unit}' passt nicht zu '{marker}' (erwartet: {expected}). Bitte den Wert umrechnen."
+      "message": "Einheit '{unit}' passt nicht zu '{marker}' (möglich: {expected})."
     },
     "import_failed": {
       "message": "Import abgebrochen, nichts gespeichert ({count} Fehler): {details}"

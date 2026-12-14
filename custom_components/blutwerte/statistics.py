@@ -34,6 +34,7 @@ def statistic_id(data: BlutwerteData, marker: str, source: str) -> str:
 def _metadata(data: BlutwerteData, marker: str, source: str) -> StatisticMetaData:
     info = data.marker_info(marker) or {"name": marker, "unit": None}
     name = f"{data.entry.title} {info['name']}"
+    unit = data.display_unit(marker) if data.marker_info(marker) else info.get("unit")
     if source == SOURCE_DEVICE:
         name += " (Messgerät)"
     meta: dict = {
@@ -41,7 +42,7 @@ def _metadata(data: BlutwerteData, marker: str, source: str) -> StatisticMetaDat
         "name": name,
         "source": DOMAIN,
         "statistic_id": statistic_id(data, marker, source),
-        "unit_of_measurement": info.get("unit"),
+        "unit_of_measurement": unit,
     }
     # Die Felder von StatisticMetaData haben sich über die HA-Versionen
     # geändert – nur setzen, was die laufende Version kennt.
@@ -72,7 +73,7 @@ async def async_rebuild_series(
 
     buckets: dict[datetime, list[float]] = defaultdict(list)
     for r in results:
-        buckets[_hour(data.taken_at(r))].append(float(r["value"]))
+        buckets[_hour(data.taken_at(r))].append(float(data.value_disp(r)))
 
     stats = [
         StatisticData(start=start, mean=sum(v) / len(v), min=min(v), max=max(v))

@@ -87,7 +87,11 @@
         "transferrinsaettigung": "Transferrinsättigung",
         "vitamin_d": "Vitamin D (25-OH)",
         "vitamin_b12": "Vitamin B12",
-        "folsaeure": "Folsäure",
+        "folsaeure": "Folsäure (B9)",
+        "omega3_index": "Omega-3-Index",
+        "magnesium_vollblut": "Magnesium (Vollblut)",
+        "zink_vollblut": "Zink (Vollblut)",
+        "zink": "Zink (Serum)",
         "tsh": "TSH",
         "ft3": "fT3",
         "ft4": "fT4",
@@ -98,20 +102,44 @@
         "ldl": "LDL-Cholesterin",
         "hdl": "HDL-Cholesterin",
         "triglyceride": "Triglyceride",
+        "lpa": "Lp(a)",
+        "apob": "Apolipoprotein B",
         "kreatinin": "Kreatinin",
         "egfr": "eGFR",
+        "cystatin_c": "Cystatin C",
         "harnsaeure": "Harnsäure",
         "gpt": "GPT (ALT)",
         "got": "GOT (AST)",
         "ggt": "Gamma-GT",
+        "ap": "Alkalische Phosphatase (AP)",
+        "bilirubin": "Bilirubin gesamt",
+        "albumin": "Albumin",
         "ck": "CK",
+        "lipase": "Lipase",
         "crp": "CRP",
         "natrium": "Natrium",
         "kalium": "Kalium",
         "calcium": "Calcium",
-        "magnesium": "Magnesium",
-        "testosteron": "Testosteron",
+        "magnesium": "Magnesium (Serum)",
+        "testosteron": "Testosteron gesamt",
+        "freies_testosteron": "Freies Testosteron",
+        "shbg": "SHBG",
+        "oestradiol": "Östradiol (E2)",
+        "lh": "LH",
+        "fsh": "FSH",
         "psa": "PSA"
+      }
+    },
+    "ref_mode": {
+      "options": {
+        "labor": "Lab reference",
+        "optimal": "Target range"
+      }
+    },
+    "kind": {
+      "options": {
+        "normal": "Reference range",
+        "optimal": "Target range"
       }
     }
   },
@@ -200,6 +228,10 @@
           "name": "Marker",
           "description": "Which blood value. Custom values: type a key, e.g. omega3_index."
         },
+        "kind": {
+          "name": "Kind",
+          "description": "Reference range (lab) or target range (optimal)."
+        },
         "low": {
           "name": "Lower limit",
           "description": "Empty = none. Both empty = restore default."
@@ -247,6 +279,14 @@
         "skip_duplicates": {
           "name": "Skip duplicates",
           "description": "Do not re-import entries with same marker, date, source and value."
+        },
+        "ref_mode": {
+          "name": "Reference columns mean",
+          "description": "Lab reference per result or target (optimal) range per marker."
+        },
+        "replace": {
+          "name": "Replace all",
+          "description": "Delete this person's existing entries first (re-import)."
         }
       }
     },
@@ -289,7 +329,7 @@
       "message": "Unknown marker '{marker}'. For custom markers, provide name and unit."
     },
     "unit_mismatch": {
-      "message": "Unit '{unit}' does not match '{marker}' (expected {expected}). Please convert the value."
+      "message": "Unit '{unit}' does not match '{marker}' (possible: {expected})."
     },
     "import_failed": {
       "message": "Import aborted, nothing saved ({count} errors): {details}"

@@ -57,7 +57,6 @@ class BlutwertSensor(SensorEntity):
         suffix = f"_{source}" if source == SOURCE_DEVICE else ""
         self._attr_unique_id = f"{entry.entry_id}_{marker}{suffix}"
         self._attr_name = info["name"] + (" (Messgerät)" if source == SOURCE_DEVICE else "")
-        self._attr_native_unit_of_measurement = info.get("unit")
         if source == SOURCE_DEVICE:
             self._attr_icon = "mdi:needle"
         self._attr_device_info = DeviceInfo(
@@ -78,13 +77,19 @@ class BlutwertSensor(SensorEntity):
     def _handle_update(self) -> None:
         self.async_write_ha_state()
 
+    @property
+    def native_unit_of_measurement(self) -> str | None:
+        if self._data.marker_info(self._marker) is None:
+            return None
+        return self._data.display_unit(self._marker)
+
     def _history(self) -> list[dict]:
         return self._data.results_for(self._marker, self._source)
 
     @property
     def native_value(self) -> float | None:
         history = self._history()
-        return history[-1]["value"] if history else None
+        return self._data.value_disp(history[-1]) if history else None
 
     @property
     def extra_state_attributes(self) -> dict:
@@ -96,25 +101,31 @@ class BlutwertSensor(SensorEntity):
             "anzahl_befunde": len(history),
             "statistic_id": statistic_id(data, self._marker, self._source),
         }
+        olo, ohi = data.range_disp(self._marker, "optimal")
+        if olo is not None or ohi is not None:
+            attrs.update(ziel_min=olo, ziel_max=ohi)
         if not history:
-            low, high = data.reference_range(self._marker)
+            low, high = data.range_disp(self._marker)
             attrs.update(referenz_min=low, referenz_max=high)
             return attrs
 
         last = history[-1]
-        low, high = data.range_for_result(last)
+        low, high = data.result_range_disp(last)
         attrs.update(
             datum=data.taken_at(last).date().isoformat(),
             referenz_min=low,
             referenz_max=high,
-            status=data.status(last["value"], low, high),
+            status=data.result_status(last),
             notiz=last.get("note"),
         )
+        if (ost := data.optimal_status(last)) is not None:
+            attrs["ziel_status"] = ost
         if len(history) > 1:
             prev = history[-2]
+            pv = data.value_disp(prev)
             attrs.update(
-                vorheriger_wert=prev["value"],
+                vorheriger_wert=pv,
                 vorheriges_datum=data.taken_at(prev).date().isoformat(),
-                veraenderung=round(last["value"] - prev["value"], 4),
+                veraenderung=round(data.value_disp(last) - pv, 4),
             )
         return attrs

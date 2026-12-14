@@ -23,6 +23,10 @@ add_result:
           - vitamin_d
           - vitamin_b12
           - folsaeure
+          - omega3_index
+          - magnesium_vollblut
+          - zink_vollblut
+          - zink
           - tsh
           - ft3
           - ft4
@@ -33,19 +37,31 @@ add_result:
           - ldl
           - hdl
           - triglyceride
+          - lpa
+          - apob
           - kreatinin
           - egfr
+          - cystatin_c
           - harnsaeure
           - gpt
           - got
           - ggt
+          - ap
+          - bilirubin
+          - albumin
           - ck
+          - lipase
           - crp
           - natrium
           - kalium
           - calcium
           - magnesium
           - testosteron
+          - freies_testosteron
+          - shbg
+          - oestradiol
+          - lh
+          - fsh
           - psa
           custom_value: true
           translation_key: marker
@@ -114,6 +130,10 @@ delete_result:
           - vitamin_d
           - vitamin_b12
           - folsaeure
+          - omega3_index
+          - magnesium_vollblut
+          - zink_vollblut
+          - zink
           - tsh
           - ft3
           - ft4
@@ -124,19 +144,31 @@ delete_result:
           - ldl
           - hdl
           - triglyceride
+          - lpa
+          - apob
           - kreatinin
           - egfr
+          - cystatin_c
           - harnsaeure
           - gpt
           - got
           - ggt
+          - ap
+          - bilirubin
+          - albumin
           - ck
+          - lipase
           - crp
           - natrium
           - kalium
           - calcium
           - magnesium
           - testosteron
+          - freies_testosteron
+          - shbg
+          - oestradiol
+          - lh
+          - fsh
           - psa
           custom_value: true
           translation_key: marker
@@ -177,6 +209,10 @@ set_reference_range:
           - vitamin_d
           - vitamin_b12
           - folsaeure
+          - omega3_index
+          - magnesium_vollblut
+          - zink_vollblut
+          - zink
           - tsh
           - ft3
           - ft4
@@ -187,23 +223,43 @@ set_reference_range:
           - ldl
           - hdl
           - triglyceride
+          - lpa
+          - apob
           - kreatinin
           - egfr
+          - cystatin_c
           - harnsaeure
           - gpt
           - got
           - ggt
+          - ap
+          - bilirubin
+          - albumin
           - ck
+          - lipase
           - crp
           - natrium
           - kalium
           - calcium
           - magnesium
           - testosteron
+          - freies_testosteron
+          - shbg
+          - oestradiol
+          - lh
+          - fsh
           - psa
           custom_value: true
           translation_key: marker
           mode: dropdown
+    kind:
+      default: normal
+      selector:
+        select:
+          options:
+          - normal
+          - optimal
+          translation_key: kind
     low:
       selector:
         number:
@@ -238,6 +294,10 @@ list_results:
           - vitamin_d
           - vitamin_b12
           - folsaeure
+          - omega3_index
+          - magnesium_vollblut
+          - zink_vollblut
+          - zink
           - tsh
           - ft3
           - ft4
@@ -248,19 +308,31 @@ list_results:
           - ldl
           - hdl
           - triglyceride
+          - lpa
+          - apob
           - kreatinin
           - egfr
+          - cystatin_c
           - harnsaeure
           - gpt
           - got
           - ggt
+          - ap
+          - bilirubin
+          - albumin
           - ck
+          - lipase
           - crp
           - natrium
           - kalium
           - calcium
           - magnesium
           - testosteron
+          - freies_testosteron
+          - shbg
+          - oestradiol
+          - lh
+          - fsh
           - psa
           custom_value: true
           translation_key: marker
@@ -289,6 +361,18 @@ import_file:
         boolean: {}
     skip_duplicates:
       default: true
+      selector:
+        boolean: {}
+    ref_mode:
+      default: labor
+      selector:
+        select:
+          options:
+          - labor
+          - optimal
+          translation_key: ref_mode
+    replace:
+      default: false
       selector:
         boolean: {}
 export_file:

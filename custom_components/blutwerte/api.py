@@ -26,8 +26,9 @@ from .const import (
     SOURCE_LAB,
 )
 from .data import BlutwerteData
-from .importer import build_export_csv, parse_table, read_table
-from .ingest import IngestError, async_add_one, async_apply_import, async_commit
+from . import units
+from .importer import REF_LAB, REF_OPTIMAL, build_export_csv, parse_table, read_table
+from .ingest import IngestError, async_add_one, async_apply_import, async_commit, check_unit
 
 _MARKER_RE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
 _PENDING = f"{DOMAIN}_pending_imports"
@@ -54,6 +55,7 @@ def async_setup_api(hass: HomeAssistant) -> None:
         ws_add,
         ws_delete,
         ws_set_range,
+        ws_set_display_unit,
         ws_import,
         ws_import_confirm,
         ws_export,
@@ -79,29 +81,36 @@ def _get(hass: HomeAssistant, connection, msg) -> BlutwerteData | None:
 
 def _marker_payload(data: BlutwerteData, key: str) -> dict:
     info = data.marker_info(key) or {"name": key, "unit": ""}
-    low, high = data.reference_range(key)
-    default_low, default_high = data.default_range(key)
+    low, high = data.range_disp(key)
+    olo, ohi = data.range_disp(key, "optimal")
+    dlo, dhi = data.default_range(key)
     return {
         "key": key,
         "name": info["name"],
-        "unit": info.get("unit") or "",
+        "unit": data.display_unit(key),
+        "base_unit": info.get("unit") or "",
+        "units": units.options(info) if info.get("unit") else [],
         "group": MARKER_GROUP.get(key, GROUP_CUSTOM),
         "ref_low": low,
         "ref_high": high,
         "custom_range": key in data.ranges,
-        "default_low": default_low,
-        "default_high": default_high,
+        "default_low": data.to_display(key, dlo),
+        "default_high": data.to_display(key, dhi),
+        "opt_low": olo,
+        "opt_high": ohi,
         "custom": key not in MARKERS,
     }
 
 
 def _result_payload(data: BlutwerteData, r: dict) -> dict:
     local = dt_util.as_local(data.taken_at(r))
-    low, high = data.range_for_result(r)
+    low, high = data.result_range_disp(r)
     return {
         "id": r["id"],
         "marker": r["marker"],
-        "value": r["value"],
+        "value": data.value_disp(r),
+        "raw_value": r["value"],
+        "raw_unit": r.get("unit"),
         "date": local.date().isoformat(),
         "time": local.strftime("%H:%M"),
         "source": r["source"],
@@ -109,7 +118,8 @@ def _result_payload(data: BlutwerteData, r: dict) -> dict:
         "ref_high": high,
         "own_range": r.get("ref_low") is not None or r.get("ref_high") is not None,
         "note": r.get("note"),
-        "status": data.status(r["value"], low, high),
+        "status": data.result_status(r),
+        "optimal_status": data.optimal_status(r),
     }
 
 
@@ -126,7 +136,7 @@ def ws_people(hass: HomeAssistant, connection, msg) -> None:
             "people": people,
             "groups": [g for g, _ in GROUPS] + [GROUP_CUSTOM],
             "catalog": [
-                {"key": k, "name": v["name"], "unit": v["unit"], "group": MARKER_GROUP[k]}
+                {"key": k, "name": v["name"], "unit": v["unit"], "units": units.options(v), "group": MARKER_GROUP[k]}
                 for k, v in MARKERS.items()
             ],
             "sources": SOURCES,
@@ -185,18 +195,14 @@ async def ws_add(hass: HomeAssistant, connection, msg) -> None:
         return
     # erst alles prüfen, dann speichern – alles oder nichts
     for item in msg["items"]:
-        info = data.marker_info(item["marker"])
-        if info is None and not (item.get("marker_name") and item.get("unit")):
-            connection.send_error(
-                msg["id"], "invalid", str(IngestError("unknown_marker", marker=item["marker"]))
-            )
-            return
-        if info is not None and item.get("unit") and item["unit"].strip() != info["unit"]:
-            connection.send_error(
-                msg["id"],
-                "invalid",
-                str(IngestError("unit_mismatch", marker=info["name"], unit=item["unit"], expected=info["unit"])),
-            )
+        try:
+            if data.marker_info(item["marker"]) is None:
+                if not (item.get("marker_name") and item.get("unit")):
+                    raise IngestError("unknown_marker", marker=item["marker"])
+            else:
+                check_unit(data, item["marker"], item.get("unit"))
+        except IngestError as err:
+            connection.send_error(msg["id"], "invalid", str(err))
             return
     before = data.series()
     added = []
@@ -248,24 +254,52 @@ async def ws_delete(hass: HomeAssistant, connection, msg) -> None:
         vol.Required("type"): "blutwerte/set_range",
         vol.Required("entry_id"): str,
         vol.Required("marker"): _marker,
+        vol.Optional("kind", default="normal"): vol.In(["normal", "optimal"]),
         vol.Optional("low"): _opt_float,
         vol.Optional("high"): _opt_float,
     }
 )
 @websocket_api.async_response
 async def ws_set_range(hass: HomeAssistant, connection, msg) -> None:
+    """Norm- oder Zielbereich setzen; Werte in der Anzeigeeinheit. Beide leer = zurücksetzen."""
     if (data := _get(hass, connection, msg)) is None:
         return
-    if data.marker_info(msg["marker"]) is None:
+    key = msg["marker"]
+    if data.marker_info(key) is None:
         connection.send_error(msg["id"], "not_found", "Unbekannter Wert")
         return
+    store = data.optimal if msg["kind"] == "optimal" else data.ranges
     low, high = msg.get("low"), msg.get("high")
     if low is None and high is None:
-        data.ranges.pop(msg["marker"], None)
+        store.pop(key, None)
     else:
-        data.ranges[msg["marker"]] = {"low": low, "high": high}
+        du = data.display_unit(key)
+        store[key] = {"low": data.to_base(key, low, du), "high": data.to_base(key, high, du)}
     await async_commit(hass, data, set(), set())
-    connection.send_result(msg["id"], _marker_payload(data, msg["marker"]))
+    connection.send_result(msg["id"], _marker_payload(data, key))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "blutwerte/set_display_unit",
+        vol.Required("entry_id"): str,
+        vol.Required("marker"): _marker,
+        vol.Required("unit"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_set_display_unit(hass: HomeAssistant, connection, msg) -> None:
+    if (data := _get(hass, connection, msg)) is None:
+        return
+    key = msg["marker"]
+    info = data.marker_info(key)
+    if info is None or units.factor(info, msg["unit"]) is None:
+        connection.send_error(msg["id"], "invalid", "Einheit für diesen Wert nicht möglich")
+        return
+    data.display_units[key] = units.label(info, msg["unit"])
+    touched = {(m, s) for m, s in data.series() if m == key}
+    await async_commit(hass, data, touched, set())
+    connection.send_result(msg["id"], _marker_payload(data, key))
 
 
 @websocket_api.websocket_command(
@@ -274,6 +308,8 @@ async def ws_set_range(hass: HomeAssistant, connection, msg) -> None:
         vol.Required("entry_id"): str,
         vol.Required("file_id"): str,
         vol.Optional("skip_duplicates", default=True): bool,
+        vol.Optional("ref_mode", default=REF_LAB): vol.In([REF_LAB, REF_OPTIMAL]),
+        vol.Optional("replace", default=False): bool,
     }
 )
 @websocket_api.async_response
@@ -282,21 +318,21 @@ async def ws_import(hass: HomeAssistant, connection, msg) -> None:
     if (data := _get(hass, connection, msg)) is None:
         return
 
-    def _read() -> list[list]:
+    def _read():
         with process_uploaded_file(hass, msg["file_id"]) as path:
             return read_table(path)
 
     try:
-        table = await hass.async_add_executor_job(_read)
+        table, comments = await hass.async_add_executor_job(_read)
     except Exception as err:  # noqa: BLE001
         connection.send_result(msg["id"], {"errors": [f"Datei nicht lesbar: {err}"]})
         return
-    parsed = parse_table(table, data.marker_info, data.custom_markers)
+    parsed = parse_table(table, data.marker_info, data.custom_markers, msg["ref_mode"], comments)
     if parsed.errors:
         connection.send_result(msg["id"], {"errors": parsed.errors})
         return
     summary = await async_apply_import(
-        hass, data, parsed, msg["skip_duplicates"], dry_run=True
+        hass, data, parsed, msg["skip_duplicates"], dry_run=True, replace=msg["replace"]
     )
     token = uuid.uuid4().hex
     hass.data.setdefault(_PENDING, {})[token] = (
@@ -304,11 +340,12 @@ async def ws_import(hass: HomeAssistant, connection, msg) -> None:
         connection.user.id if connection.user else None,
         parsed,
         msg["skip_duplicates"],
+        msg["replace"],
     )
     names = {k: (data.marker_info(k) or parsed.new_markers.get(k) or {}) for k in {p["marker"] for p in summary["preview"]}}
     for p in summary["preview"]:
         p["name"] = names[p["marker"]].get("name", p["marker"])
-        p["unit"] = names[p["marker"]].get("unit", "")
+        p["unit"] = p.get("unit") or names[p["marker"]].get("unit", "")
     connection.send_result(msg["id"], {"errors": [], "token": token, **summary})
 
 
@@ -328,8 +365,8 @@ async def ws_import_confirm(hass: HomeAssistant, connection, msg) -> None:
     if pending is None or pending[0] != data.entry.entry_id or pending[1] != user_id:
         connection.send_error(msg["id"], "not_found", "Vorschau abgelaufen – bitte Datei erneut hochladen")
         return
-    _, _, parsed, skip = pending
-    summary = await async_apply_import(hass, data, parsed, skip, dry_run=False)
+    _, _, parsed, skip, replace = pending
+    summary = await async_apply_import(hass, data, parsed, skip, dry_run=False, replace=replace)
     connection.send_result(
         msg["id"], {"imported": summary["imported"], "skipped_duplicates": summary["skipped_duplicates"]}
     )

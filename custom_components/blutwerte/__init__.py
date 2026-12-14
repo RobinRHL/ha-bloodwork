@@ -25,6 +25,9 @@ from .const import (
     ATTR_CONFIG_ENTRY_ID,
     ATTR_DATE,
     ATTR_DRY_RUN,
+    ATTR_KIND,
+    ATTR_REF_MODE,
+    ATTR_REPLACE,
     ATTR_FILENAME,
     ATTR_SKIP_DUPLICATES,
     ATTR_HIGH,
@@ -116,6 +119,7 @@ RANGE_SCHEMA = vol.Schema(
     {
         _ENTRY: cv.string,
         vol.Required(ATTR_MARKER): _marker_key,
+        vol.Optional(ATTR_KIND, default="normal"): vol.In(["normal", "optimal"]),
         vol.Optional(ATTR_LOW): vol.Coerce(float),
         vol.Optional(ATTR_HIGH): vol.Coerce(float),
     }
@@ -137,6 +141,8 @@ IMPORT_SCHEMA = vol.Schema(
         vol.Required(ATTR_FILENAME): cv.string,
         vol.Optional(ATTR_DRY_RUN, default=False): cv.boolean,
         vol.Optional(ATTR_SKIP_DUPLICATES, default=True): cv.boolean,
+        vol.Optional(ATTR_REF_MODE, default="labor"): vol.In(["labor", "optimal"]),
+        vol.Optional(ATTR_REPLACE, default=False): cv.boolean,
     }
 )
 
@@ -235,10 +241,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             )
         low = call.data.get(ATTR_LOW)
         high = call.data.get(ATTR_HIGH)
+        store = data.optimal if call.data[ATTR_KIND] == "optimal" else data.ranges
         if low is None and high is None:
-            data.ranges.pop(marker, None)  # zurück auf Standard
+            store.pop(marker, None)  # zurück auf Standard / kein Ziel
         else:
-            data.ranges[marker] = {"low": low, "high": high}
+            du = data.display_unit(marker)  # Angaben in der Anzeigeeinheit
+            store[marker] = {"low": data.to_base(marker, low, du), "high": data.to_base(marker, high, du)}
         await data.async_save()
         async_dispatcher_send(hass, signal_update(data.entry.entry_id))
 
@@ -254,14 +262,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         ]
         out = []
         for r in items:
-            low, high = data.range_for_result(r)
             info = data.marker_info(r["marker"]) or {}
             out.append(
                 {
                     **r,
+                    "unit": r.get("unit") or info.get("unit"),
                     "name": info.get("name"),
-                    "unit": info.get("unit"),
-                    "status": data.status(r["value"], low, high),
+                    "status": data.result_status(r),
+                    "optimal_status": data.optimal_status(r),
                 }
             )
         return {"results": out}
@@ -271,7 +279,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         filename = call.data[ATTR_FILENAME]
         try:
             path = resolve_import_path(hass.config.config_dir, filename)
-            table = await hass.async_add_executor_job(read_table, path)
+            table, comments = await hass.async_add_executor_job(read_table, path)
         except RowError as err:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
@@ -285,7 +293,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 translation_placeholders={"count": "1", "details": f"Datei nicht lesbar: {err}"},
             ) from err
 
-        parsed = parse_table(table, data.marker_info, data.custom_markers)
+        parsed = parse_table(
+            table, data.marker_info, data.custom_markers, call.data[ATTR_REF_MODE], comments
+        )
         if parsed.errors:
             details = format_errors(parsed.errors)
             raise ServiceValidationError(
@@ -300,6 +310,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             parsed,
             skip_duplicates=call.data[ATTR_SKIP_DUPLICATES],
             dry_run=call.data[ATTR_DRY_RUN],
+            replace=call.data[ATTR_REPLACE],
         )
         if not call.data[ATTR_DRY_RUN]:
             summary.pop("preview")

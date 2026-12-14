@@ -29,6 +29,9 @@ const slugify = (s) =>
 const ts = (iso) => new Date(`${iso}T12:00:00`).getTime();
 
 const SOURCE_LABEL = { labor: "Labor", geraet: "Messgerät" };
+const optBadge = (r) =>
+  r.optimal_status === "im_ziel" ? '<span class="badge opt-in" title="im Zielbereich">◎ Ziel</span>'
+  : r.optimal_status === "ausserhalb_ziel" ? '<span class="badge opt-out" title="außerhalb Zielbereich">◎ Ziel</span>' : "";
 const STATUS_LABEL = { normal: "normal", hoch: "hoch", niedrig: "niedrig", unbekannt: "–" };
 
 function rangeText(low, high, unit) {
@@ -60,7 +63,7 @@ function niceTicks(min, max, count = 5) {
  * series: [{points:[{date, value, status, label}], color, dashed, name}]
  */
 function chartSvg(series, opts) {
-  const { width = 800, height = 300, refLow = null, refHigh = null, spark = false, unit = "" } = opts;
+  const { width = 800, height = 300, refLow = null, refHigh = null, optLow = null, optHigh = null, spark = false, unit = "" } = opts;
   const all = series.flatMap((s) => s.points);
   if (!all.length) return "";
   const m = spark ? { l: 2, r: 2, t: 4, b: 4 } : { l: 52, r: 16, t: 14, b: 30 };
@@ -78,16 +81,17 @@ function chartSvg(series, opts) {
     t1 += pad;
   }
   const vals = all.map((p) => p.value);
-  if (refLow != null) vals.push(refLow);
-  if (refHigh != null) vals.push(refHigh);
+  for (const r of [refLow, refHigh, optLow, optHigh]) if (r != null) vals.push(r);
   let vMin = Math.min(...vals);
   let vMax = Math.max(...vals);
   const span = vMax - vMin || Math.abs(vMax) * 0.2 || 1;
+  const allPos = Math.min(...vals) >= 0;
   vMin -= span * 0.12;
   vMax += span * 0.12;
+  if (allPos && vMin < 0) vMin = 0;
   const nt = niceTicks(vMin, vMax, spark ? 3 : 5);
   if (!spark) {
-    vMin = nt.min;
+    vMin = allPos ? Math.max(0, nt.min) : nt.min;
     vMax = nt.max;
   }
   const x = (t) => m.l + ((t - t0) / (t1 - t0)) * W;
@@ -100,6 +104,17 @@ function chartSvg(series, opts) {
     const yTop = refHigh != null ? Math.max(m.t, y(refHigh)) : m.t;
     const yBot = refLow != null ? Math.min(m.t + H, y(refLow)) : m.t + H;
     if (yBot > yTop) out += `<rect x="${m.l}" y="${yTop}" width="${W}" height="${yBot - yTop}" class="band"/>`;
+  }
+  if (optLow != null || optHigh != null) {
+    const yTop = optHigh != null ? Math.max(m.t, y(optHigh)) : m.t;
+    const yBot = optLow != null ? Math.min(m.t + H, y(optLow)) : m.t + H;
+    if (yBot > yTop) {
+      out += `<rect x="${m.l}" y="${yTop}" width="${W}" height="${yBot - yTop}" class="optband"/>`;
+      if (!spark) {
+        if (optHigh != null) out += `<line x1="${m.l}" x2="${m.l + W}" y1="${yTop}" y2="${yTop}" class="optline"/>`;
+        if (optLow != null) out += `<line x1="${m.l}" x2="${m.l + W}" y1="${yBot}" y2="${yBot}" class="optline"/>`;
+      }
+    }
   }
 
   if (!spark) {
@@ -158,7 +173,8 @@ function chartSvg(series, opts) {
 const STYLE = `
 :host { display:block; min-height:100%; background: var(--primary-background-color); color: var(--primary-text-color);
   font-family: var(--paper-font-body1_-_font-family, Roboto, system-ui, sans-serif); --bw-lab: var(--primary-color, #03a9f4);
-  --bw-dev: var(--warning-color, #ff9800); --bw-good: var(--success-color, #43a047); --bw-bad: var(--error-color, #db4437); }
+  --bw-dev: var(--warning-color, #ff9800); --bw-good: var(--success-color, #43a047); --bw-bad: var(--error-color, #db4437);
+  --bw-opt: var(--accent-color, #b388ff); }
 * { box-sizing: border-box; }
 .toolbar { display:flex; align-items:center; gap:8px; height:56px; padding:0 12px; background: var(--app-header-background-color, var(--primary-color));
   color: var(--app-header-text-color, #fff); position: sticky; top:0; z-index:2; border-bottom: 1px solid var(--divider-color); }
@@ -203,6 +219,16 @@ h2 { font-size:16px; font-weight:500; margin: 22px 0 10px; color: var(--secondar
 svg.spark { width:100%; height:44px; margin-top:4px; }
 svg.chart { width:100%; height:auto; display:block; }
 .band { fill: var(--bw-good); opacity:.12; }
+.optband { fill: var(--bw-opt); opacity:.16; }
+.optline { stroke: var(--bw-opt); stroke-width:1.5; stroke-dasharray: 5 4; opacity:.9; }
+.badge.opt-in { background: color-mix(in srgb, var(--bw-opt) 20%, transparent); color: var(--bw-opt); }
+.badge.opt-out { background: transparent; color: var(--bw-opt); border:1px dashed var(--bw-opt); }
+.legend i.optband { height:10px; opacity:.45; background: var(--bw-opt); }
+.unitsel { display:inline-flex; gap:4px; margin-left:8px; vertical-align:middle; }
+.opts { display:flex; flex-direction:column; gap:10px; margin-top:14px; }
+.opts label.row { flex-direction:row; align-items:center; gap:8px; font-size:14px; color: var(--primary-text-color); }
+.opts input[type=radio], .opts input[type=checkbox] { width:auto; }
+.warn { background: color-mix(in srgb, var(--bw-dev) 14%, transparent); color: var(--primary-text-color); border-radius:8px; padding:10px 12px; margin:12px 0; font-size:14px; }
 line.gl { stroke: var(--divider-color); stroke-width:1; }
 line.axis { stroke: var(--secondary-text-color); opacity:.5; }
 .ylab { fill: var(--secondary-text-color); font-size:12px; text-anchor:end; }
@@ -229,7 +255,7 @@ td.num { font-variant-numeric: tabular-nums; }
 .iconbtn { background:none; border:none; color: var(--secondary-text-color); cursor:pointer; font-size:13px; padding:4px 8px; border-radius:6px; }
 .iconbtn:hover { background: var(--secondary-background-color); }
 .iconbtn.confirm { color: var(--bw-bad); font-weight:500; }
-form .row, .rowgrid { display:grid; grid-template-columns: 2fr 1fr 1fr 1fr 32px; gap:8px; align-items:end; margin-bottom:8px; }
+form .row, .rowgrid { display:grid; grid-template-columns: 2fr 1fr 0.9fr 0.8fr 0.8fr 32px; gap:8px; align-items:end; margin-bottom:8px; }
 label { display:flex; flex-direction:column; gap:4px; font-size:12px; color: var(--secondary-text-color); }
 input, select, textarea { font: inherit; font-size:15px; padding:9px 10px; border-radius:8px; border:1px solid var(--divider-color);
   background: var(--secondary-background-color, var(--card-background-color)); color: var(--primary-text-color); min-width:0; width:100%; }
@@ -398,6 +424,7 @@ class BlutwertePanel extends HTMLElement {
         ${keys.length ? `<div class="chips">
           <button class="chip ${s.filter === "alle" ? "on" : ""}" data-action="filter" data-v="alle">Alle</button>
           <button class="chip ${s.filter === "auffaellig" ? "on" : ""}" data-action="filter" data-v="auffaellig">Auffällig</button>
+          <button class="chip ${s.filter === "ziel" ? "on" : ""}" data-action="filter" data-v="ziel">Außerhalb Ziel</button>
         </div>` : ""}
       </div>`;
     if (!keys.length) {
@@ -414,18 +441,22 @@ class BlutwertePanel extends HTMLElement {
     const all = (s.data.results || []);
     const lastDate = all.length ? all.reduce((a, r) => (r.date > a ? r.date : a), "") : null;
     const outCount = keys.filter((k) => ["hoch", "niedrig"].includes(latestOf(k).last.status)).length;
+    const optKeys = keys.filter((k) => latestOf(k).last.optimal_status);
+    const optOut = optKeys.filter((k) => latestOf(k).last.optimal_status === "ausserhalb_ziel").length;
 
     let html = header + `<div class="summary">
       <div class="card stat"><div class="k">Erfasste Werte</div><div class="v">${keys.length}</div></div>
       <div class="card stat"><div class="k">Einträge gesamt</div><div class="v">${all.length}</div></div>
       <div class="card stat"><div class="k">Letzter Eintrag</div><div class="v">${fmtDate(lastDate)}</div></div>
       <div class="card stat"><div class="k">Außerhalb Normbereich</div><div class="v" style="color:${outCount ? "var(--bw-bad)" : "var(--bw-good)"}">${outCount}</div></div>
+      ${optKeys.length ? `<div class="card stat"><div class="k">Im Zielbereich</div><div class="v" style="color:var(--bw-opt)">${optKeys.length - optOut} / ${optKeys.length}</div></div>` : ""}
     </div>`;
 
     const groups = [...s.groups];
     for (const g of groups) {
       let ks = keys.filter((k) => this._marker(k).group === g);
       if (s.filter === "auffaellig") ks = ks.filter((k) => ["hoch", "niedrig"].includes(latestOf(k).last.status));
+      if (s.filter === "ziel") ks = ks.filter((k) => latestOf(k).last.optimal_status === "ausserhalb_ziel");
       if (!ks.length) continue;
       const order = s.catalog.map((c) => c.key);
       ks.sort((a, b) => (order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999) || a.localeCompare(b));
@@ -440,12 +471,12 @@ class BlutwertePanel extends HTMLElement {
         }
         const spark = main.length > 1
           ? chartSvg([{ points: main, color: onlyDev ? "var(--bw-dev)" : "var(--bw-lab)", name: "" }],
-              { width: 200, height: 44, spark: true, refLow: last.ref_low, refHigh: last.ref_high })
+              { width: 200, height: 44, spark: true, refLow: last.ref_low, refHigh: last.ref_high, optLow: mk.opt_low, optHigh: mk.opt_high })
           : "";
         html += `<div class="card tile" data-action="open" data-k="${esc(k)}">
           <div class="name">${esc(mk.name)} ${onlyDev ? '<span class="badge dev">Messgerät</span>' : hasDev ? '<span class="badge dev">+ Gerät</span>' : ""}</div>
           <div class="val">${fmtNum(last.value)}<small>${esc(mk.unit)}</small></div>
-          <div class="meta"><span class="badge ${esc(last.status)}">${esc(STATUS_LABEL[last.status] || last.status)}</span>
+          <div class="meta"><span class="badge ${esc(last.status)}">${esc(STATUS_LABEL[last.status] || last.status)}</span>${optBadge(last)}
             <span>${fmtDate(last.date)}</span>${delta}<span>· ${main.length}×</span></div>
           ${spark}
         </div>`;
@@ -453,6 +484,7 @@ class BlutwertePanel extends HTMLElement {
       html += `</div>`;
     }
     if (s.filter === "auffaellig" && !outCount) html += `<div class="card empty"><p>Alle zuletzt gemessenen Werte liegen im Normbereich.</p></div>`;
+    if (s.filter === "ziel" && !optOut) html += `<div class="card empty"><p>${optKeys.length ? "Alle Werte mit Zielbereich liegen im Ziel." : "Noch keine Zielbereiche festgelegt – auf der Detailseite eines Werts unter „Zielbereich“."}</p></div>`;
     return html;
   }
 
@@ -475,23 +507,36 @@ class BlutwertePanel extends HTMLElement {
     const hasPts = series.some((x) => x.points.length);
 
     const rangeSrc = mk.custom_range ? "eigener Bereich" : "Standard";
-    const rangeBox = s.editRange
-      ? `<div class="rangeedit">
-          <label>untere Grenze<input id="rlow" inputmode="decimal" value="${esc(fmtNum(mk.ref_low))}"></label>
-          <label>obere Grenze<input id="rhigh" inputmode="decimal" value="${esc(fmtNum(mk.ref_high))}"></label>
+    const edit = (kind) => {
+      const lo = kind === "optimal" ? mk.opt_low : mk.ref_low;
+      const hi = kind === "optimal" ? mk.opt_high : mk.ref_high;
+      const isSet = kind === "optimal" ? lo != null || hi != null : mk.custom_range;
+      return `<div class="rangeedit">
+          <label>${kind === "optimal" ? "Ziel" : "Norm"} unten<input id="rlow" inputmode="decimal" value="${esc(fmtNum(lo))}"></label>
+          <label>${kind === "optimal" ? "Ziel" : "Norm"} oben<input id="rhigh" inputmode="decimal" value="${esc(fmtNum(hi))}"></label>
           <button class="btn small" data-action="range-save">Speichern</button>
-          ${mk.custom_range ? `<button class="btn flat small" data-action="range-reset">Standard (${esc(rangeText(mk.default_low, mk.default_high, ""))})</button>` : ""}
+          ${isSet ? `<button class="btn flat small" data-action="range-reset">${kind === "optimal" ? "Zielbereich entfernen" : `Standard (${esc(rangeText(mk.default_low, mk.default_high, ""))})`}</button>` : ""}
           <button class="btn flat small" data-action="range-cancel">Abbrechen</button>
         </div>
-        <div class="hint" style="margin-top:6px">Gilt für alle Einträge ohne eigenen Bereich vom Befund.</div>`
-      : `<button class="iconbtn" data-action="range-edit">Normbereich: ${esc(rangeText(mk.ref_low, mk.ref_high, mk.unit))} (${rangeSrc}) ✎</button>`;
+        <div class="hint" style="margin-top:6px">${kind === "optimal"
+          ? "Dein persönlicher Optimal-/Zielbereich. Wird zusätzlich zum Normbereich angezeigt und bewertet."
+          : "Gilt für alle Einträge ohne eigenen Bereich vom Befund."} Angaben in ${esc(mk.unit)}.</div>`;
+    };
+    const hasOpt = mk.opt_low != null || mk.opt_high != null;
+    const rangeBox = s.editRange
+      ? edit(s.editRange)
+      : `<button class="iconbtn" data-action="range-edit" data-kind="normal">Normbereich: ${esc(rangeText(mk.ref_low, mk.ref_high, mk.unit))} (${rangeSrc}) ✎</button>
+         <button class="iconbtn" data-action="range-edit" data-kind="optimal" style="color:var(--bw-opt)">${hasOpt ? `Zielbereich: ${esc(rangeText(mk.opt_low, mk.opt_high, mk.unit))} ✎` : "＋ Zielbereich festlegen"}</button>`;
+    const unitSel = (mk.units || []).length > 1
+      ? `<span class="unitsel">${mk.units.map((u) => `<button class="chip ${u === mk.unit ? "on" : ""}" data-action="unit" data-u="${esc(u)}">${esc(u)}</button>`).join("")}</span>`
+      : "";
 
     const rows = [...lab, ...dev].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
     const table = rows.map((r) => `<tr>
         <td>${fmtDate(r.date)}</td>
-        <td class="num"><b>${fmtNum(r.value)}</b> ${esc(mk.unit)}</td>
+        <td class="num"><b>${fmtNum(r.value)}</b> ${esc(mk.unit)}${r.raw_unit && r.raw_unit !== mk.unit ? `<div class="hint">eingetragen: ${fmtNum(r.raw_value)} ${esc(r.raw_unit)}</div>` : ""}</td>
         <td>${r.source === "geraet" ? '<span class="badge dev">Messgerät</span>' : "Labor"}</td>
-        <td><span class="badge ${esc(r.status)}">${esc(STATUS_LABEL[r.status] || r.status)}</span></td>
+        <td><span class="badge ${esc(r.status)}">${esc(STATUS_LABEL[r.status] || r.status)}</span> ${optBadge(r)}</td>
         <td class="hide-narrow">${esc(rangeText(r.ref_low, r.ref_high, ""))}${r.own_range ? " *" : ""}</td>
         <td class="hide-narrow">${esc(r.note || "")}</td>
         <td style="text-align:right"><button class="iconbtn ${s.confirmDel === r.id ? "confirm" : ""}" data-action="del" data-id="${esc(r.id)}">${s.confirmDel === r.id ? "Wirklich löschen?" : "Löschen"}</button></td>
@@ -513,18 +558,20 @@ class BlutwertePanel extends HTMLElement {
 
     return `<div class="actions"><button class="btn flat" data-action="back">← Übersicht</button><span class="spacer"></span>
         <button class="btn" data-action="go-add" data-k="${esc(k)}">＋ Wert eintragen</button></div>
-      <div class="detail-head"><div><h1>${esc(mk.name)}</h1>
+      <div class="detail-head"><div><h1>${esc(mk.name)}${unitSel}</h1>
         <div class="sub">${latest ? `Zuletzt <b>${fmtNum(latest.value)} ${esc(mk.unit)}</b> am ${fmtDate(latest.date)} · ` : ""}${rows.length} Einträge</div>
         <div>${rangeBox}</div></div></div>
       <div class="card panel">
         <div class="chips" style="margin-bottom:8px">
           ${[["1y", "1 Jahr"], ["3y", "3 Jahre"], ["5y", "5 Jahre"], ["all", "Alles"]].map(([v, l]) => `<button class="chip ${s.period === v ? "on" : ""}" data-action="period" data-v="${v}">${l}</button>`).join("")}
         </div>
-        ${hasPts ? chartSvg(series, { refLow, refHigh, unit: mk.unit }) : `<div class="empty">Keine Werte in diesem Zeitraum.</div>`}
+        ${hasPts ? chartSvg(series, { refLow, refHigh, optLow: mk.opt_low, optHigh: mk.opt_high, unit: mk.unit,
+            ...((this.clientWidth || 1000) < 640 ? { width: 420, height: 280 } : {}) }) : `<div class="empty">Keine Werte in diesem Zeitraum.</div>`}
         <div class="legend">
           ${lab.length ? '<span><i style="background:var(--bw-lab)"></i>Labor</span>' : ""}
           ${dev.length ? '<span><i style="background:var(--bw-dev)"></i>Messgerät</span>' : ""}
           ${refLow != null || refHigh != null ? `<span><i class="band"></i>Normbereich ${esc(rangeText(refLow, refHigh, mk.unit))}</span>` : ""}
+          ${hasOpt ? `<span><i class="optband"></i>Zielbereich ${esc(rangeText(mk.opt_low, mk.opt_high, mk.unit))}</span>` : ""}
           <span><i style="background:var(--bw-bad);height:8px;width:8px;border-radius:50%"></i>außerhalb</span>
         </div>
         ${diffNote}
@@ -553,7 +600,8 @@ class BlutwertePanel extends HTMLElement {
     const id = ++this._rowSeq;
     return `<div class="rowgrid" data-row="${id}">
       <label class="mk">Wert<select data-field="marker" data-role="marker">${this._markerOptions(marker)}</select></label>
-      <label><span>Messwert <span class="unit" data-unit></span></span><input data-field="value" inputmode="decimal" placeholder="z. B. 44,5"></label>
+      <label>Messwert<input data-field="value" inputmode="decimal" placeholder="z. B. 44,5"></label>
+      <label>Einheit<select data-field="unitsel" data-role="unit"></select></label>
       <label>Ref. unten<input data-field="ref_low" inputmode="decimal" placeholder="optional"></label>
       <label>Ref. oben<input data-field="ref_high" inputmode="decimal" placeholder="optional"></label>
       <button class="iconbtn" title="Zeile entfernen" data-action="row-del" data-row="${id}" style="margin-bottom:6px">✕</button>
@@ -589,18 +637,21 @@ class BlutwertePanel extends HTMLElement {
   _syncRow(row) {
     const sel = row.querySelector('[data-role="marker"]');
     const key = sel.value;
-    const unitEl = row.querySelector("[data-unit]");
+    const unitSel = row.querySelector('[data-role="unit"]');
     const cust = row.querySelector("[data-custom]");
     cust.classList.toggle("show", key === "__new");
+    unitSel.disabled = !key || key === "__new";
     if (key && key !== "__new") {
       const mk = this._marker(key);
       const cat = this._s.catalog.find((c) => c.key === key);
-      unitEl.textContent = `(${(mk.unit || cat?.unit || "")})`;
+      const opts = (mk.units && mk.units.length ? mk.units : cat?.units) || [mk.unit || cat?.unit || ""];
+      const pref = mk.unit || cat?.unit;
+      unitSel.innerHTML = opts.map((u) => `<option value="${esc(u)}" ${u === pref ? "selected" : ""}>${esc(u)}</option>`).join("");
       const lo = row.querySelector('[data-field="ref_low"]');
       const hi = row.querySelector('[data-field="ref_high"]');
       lo.placeholder = mk.ref_low != null ? fmtNum(mk.ref_low) : "optional";
       hi.placeholder = mk.ref_high != null ? fmtNum(mk.ref_high) : "optional";
-    } else unitEl.textContent = "";
+    } else unitSel.innerHTML = "<option>–</option>";
   }
 
   _syncAllRows() {
@@ -621,6 +672,7 @@ class BlutwertePanel extends HTMLElement {
       if (!key) return errs.push(`Zeile ${n}: Wert auswählen`);
       if (val === null || Number.isNaN(val)) return errs.push(`Zeile ${n}: Messwert fehlt oder ist keine Zahl`);
       const item = { marker: key, value: val };
+      if (key !== "__new" && f("unitsel")) item.unit = f("unitsel");
       for (const r of ["ref_low", "ref_high"]) {
         const v = parseNum(f(r));
         if (Number.isNaN(v)) return errs.push(`Zeile ${n}: Referenz ist keine Zahl`);
@@ -673,24 +725,35 @@ class BlutwertePanel extends HTMLElement {
         <td class="hide-narrow">${esc(r.ref_low != null || r.ref_high != null ? rangeText(r.ref_low, r.ref_high, "") : "")}</td>
         <td class="hide-narrow">${esc(r.note || "")}</td></tr>`).join("");
       const newM = Object.values(p.new_markers || {});
-      body = `<div class="ok"><b>${p.would_import}</b> neue Einträge erkannt (${p.layout === "lang" ? "Langformat" : "Breitformat"}, ${p.rows_in_file} Werte in der Datei${p.skipped_duplicates ? `, ${p.skipped_duplicates} schon vorhanden` : ""}).</div>
+      const layoutName = { lang: "Langformat", breit: "Breitformat", gedreht: "gedrehtes Format: Werte in Zeilen, Daten in Spalten" }[p.layout] || p.layout;
+      const opt = Object.values(p.optimal || {});
+      body = `<div class="ok"><b>${p.would_import}</b> neue Einträge erkannt (${esc(layoutName)}, ${p.rows_in_file} Werte in der Datei${p.skipped_duplicates ? `, ${p.skipped_duplicates} schon vorhanden` : ""}).</div>
+        ${p.replace && p.existing ? `<div class="warn">⚠ <b>Alles ersetzen</b> ist aktiv: Die <b>${p.existing}</b> vorhandenen Einträge dieser Person werden gelöscht und durch die Datei ersetzt.</div>` : ""}
+        ${opt.length ? `<p class="hint"><b>Zielbereiche</b> (${opt.length}): ${esc(opt.map((o) => `${o.name} ${rangeText(o.low, o.high, o.unit)}`).join(" · "))}</p>` : ""}
+        ${(p.skipped_without_values || []).length ? `<p class="hint">Ohne Messwerte übersprungen: ${esc(p.skipped_without_values.join(", "))}</p>` : ""}
         ${newM.length ? `<p class="hint">Neue eigene Werte: ${esc(newM.map((m) => `${m.name} (${m.unit})`).join(", "))}</p>` : ""}
         ${p.would_import ? `<div class="tablewrap"><table><thead><tr><th>Datum</th><th>Wert</th><th>Messwert</th><th>Quelle</th><th class="hide-narrow">Referenz</th><th class="hide-narrow">Notiz</th></tr></thead><tbody>${rows}</tbody></table></div>
           ${p.preview.length > 200 ? `<p class="hint">… und ${p.preview.length - 200} weitere</p>` : ""}` : ""}
         <div class="actions" style="margin-top:16px"><span class="spacer"></span>
           <button class="btn flat" data-action="import-reset">Andere Datei</button>
-          ${p.would_import ? `<button class="btn" data-action="import-confirm">${p.would_import} Einträge importieren</button>` : ""}</div>`;
+          ${p.would_import || p.replace || opt.length ? `<button class="btn ${p.replace && p.existing ? "danger" : ""}" data-action="import-confirm">${p.replace && p.existing ? "Ersetzen und " : ""}${p.would_import} Einträge importieren</button>` : ""}</div>`;
     } else {
       body = `<div class="drop" id="drop"><div class="big">⇪</div>
           <div><b>CSV- oder Excel-Datei hierher ziehen</b></div><div class="hint">oder klicken zum Auswählen</div></div>
         <input type="file" id="file" accept=".csv,.txt,.xlsx,.xlsm" hidden>
-        <label style="flex-direction:row;align-items:center;gap:8px;margin-top:12px;font-size:14px;color:var(--primary-text-color)">
-          <input type="checkbox" id="skipdup" ${st.skip === false ? "" : "checked"} style="width:auto"> Doppelte Einträge überspringen</label>
+        <div class="opts">
+          <div class="hint" style="margin:0">Spalten „Ref. min/max“ bzw. „Referenz“ in der Datei sind …</div>
+          <label class="row"><input type="radio" name="refmode" value="labor" ${st.refMode === "optimal" ? "" : "checked"}> Laborreferenz (Normbereich vom Befund)</label>
+          <label class="row"><input type="radio" name="refmode" value="optimal" ${st.refMode === "optimal" ? "checked" : ""}> meine Optimal-/Zielwerte</label>
+          <label class="row"><input type="checkbox" id="skipdup" ${st.skip === false ? "" : "checked"}> Doppelte Einträge überspringen</label>
+          <label class="row"><input type="checkbox" id="replace" ${st.replace ? "checked" : ""}> Alles ersetzen: vorhandene Einträge dieser Person vorher löschen (Neuimport)</label>
+        </div>
         ${st.errors?.length ? `<div class="err"><b>Die Datei enthält Fehler – es wurde nichts gespeichert:</b>\n${esc(st.errors.slice(0, 15).join("\n"))}${st.errors.length > 15 ? `\n… und ${st.errors.length - 15} weitere` : ""}</div>` : ""}
         <details style="margin-top:16px"><summary class="hint" style="cursor:pointer">Welche Formate gehen?</summary>
         <div class="hint"><p><b>Langformat</b> – eine Zeile pro Messwert:<br><code>Datum;Parameter;Messwert;Einheit;Quelle;Referenz;Notiz</code><br><code>02.12.2026;Hämoglobin;15,1;g/dL;Labor;13,5 - 17,5;nüchtern</code></p>
         <p><b>Breitformat</b> – eine Zeile pro Befund, eine Spalte pro Wert:<br><code>Datum;Hb;Hkt;Ferritin [ng/mL];Quelle</code><br><code>02.12.2026;15,1;44,5;112;Labor</code></p>
-        <p>Namen wie auf dem Befund (Hb, Hkt, GPT (ALT), Gamma-GT …), Komma oder Punkt, Datum 02.12.2026 oder 2026-12-02. Quelle leer = Labor, „FORA“/„Messgerät“ = Messgerät. Ein Export lässt sich direkt wieder importieren.</p></div></details>`;
+        <p><b>Gedreht</b> – eine Zeile pro Wert, eine Spalte pro Datum (typische Excel-Verlaufsliste):<br><code>Parameter;Einheit;Ref. min;Ref. max;14.03.2014;06.02.2019;…</code><br>Zusätzliche Spalten wie „Letzter Wert“ oder „Kosten“ werden ignoriert, Zellkommentare werden zu Notizen, Text über einer Datumsspalte (z. B. „TRT Start“) wird Notiz für diesen Tag.</p>
+        <p>Namen wie auf dem Befund (Hb, Hkt, GPT (ALT), Gamma-GT …), Komma oder Punkt, Datum 02.12.2026 oder 2026-12-02. Einheiten wie nmol/l oder mmol/l werden erkannt und umgerechnet. Zielbereiche über Spalten „Opt_min/Opt_max“ oder „Ziel“. Quelle leer = Labor, „FORA“/„Messgerät“ = Messgerät. Ein Export lässt sich direkt wieder importieren.</p></div></details>`;
     }
     const p = this._s.people.find((x) => x.entry_id === this._s.person);
     return `<div class="actions"><button class="btn flat" data-action="back">← Übersicht</button></div>
@@ -714,8 +777,12 @@ class BlutwertePanel extends HTMLElement {
   }
 
   async _upload(file) {
-    const skip = this.shadowRoot.getElementById("skipdup")?.checked !== false;
-    this._s.importState = { busy: `„${file.name}“ wird geprüft …`, skip };
+    const root = this.shadowRoot;
+    const skip = root.getElementById("skipdup")?.checked !== false;
+    const replace = !!root.getElementById("replace")?.checked;
+    const refMode = root.querySelector('input[name="refmode"]:checked')?.value || "labor";
+    const keep = { skip, replace, refMode };
+    this._s.importState = { busy: `„${file.name}“ wird geprüft …`, ...keep };
     this._render();
     try {
       const fd = new FormData();
@@ -723,10 +790,10 @@ class BlutwertePanel extends HTMLElement {
       const resp = await this._hass.fetchWithAuth("/api/file_upload", { method: "POST", body: fd });
       if (!resp.ok) throw new Error(`Upload fehlgeschlagen (${resp.status})`);
       const { file_id } = await resp.json();
-      const res = await this._ws({ type: "blutwerte/import", entry_id: this._s.person, file_id, skip_duplicates: skip });
-      this._s.importState = res.errors?.length ? { errors: res.errors, skip } : { preview: res, skip };
+      const res = await this._ws({ type: "blutwerte/import", entry_id: this._s.person, file_id, skip_duplicates: skip, ref_mode: refMode, replace });
+      this._s.importState = res.errors?.length ? { errors: res.errors, ...keep } : { preview: res, ...keep };
     } catch (err) {
-      this._s.importState = { errors: [err.message || String(err)], skip };
+      this._s.importState = { errors: [err.message || String(err)], ...keep };
     }
     this._render();
   }
@@ -737,7 +804,7 @@ class BlutwertePanel extends HTMLElement {
     this._render();
     try {
       const res = await this._ws({ type: "blutwerte/import_confirm", entry_id: this._s.person, token: p.token });
-      this._toast(`${res.imported} Einträge importiert`);
+      this._toast(`${res.imported} Einträge importiert${p.replace && p.existing ? " (vorherige ersetzt)" : ""}`);
       this._s.importState = null;
       this._s.view = "overview";
       await this._reload();
@@ -834,19 +901,27 @@ class BlutwertePanel extends HTMLElement {
         }
         return;
       case "range-edit":
-        s.editRange = true;
+        s.editRange = el.dataset.kind || "normal";
         break;
+      case "unit":
+        try {
+          await this._ws({ type: "blutwerte/set_display_unit", entry_id: s.person, marker: s.marker, unit: el.dataset.u });
+          await this._reload();
+        } catch (err) {
+          this._toast(err.message || String(err));
+        }
+        return;
       case "range-cancel":
         s.editRange = false;
         break;
       case "range-save":
       case "range-reset": {
-        const msg = { type: "blutwerte/set_range", entry_id: s.person, marker: s.marker };
+        const msg = { type: "blutwerte/set_range", entry_id: s.person, marker: s.marker, kind: s.editRange || "normal" };
         if (a === "range-save") {
           const lo = parseNum(this.shadowRoot.getElementById("rlow").value);
           const hi = parseNum(this.shadowRoot.getElementById("rhigh").value);
           if (Number.isNaN(lo) || Number.isNaN(hi)) return this._toast("Bitte Zahlen eingeben");
-          if (lo === null && hi === null) return this._toast("Mindestens eine Grenze angeben – oder „Standard“ wählen");
+          if (lo === null && hi === null) return this._toast("Mindestens eine Grenze angeben");
           if (lo !== null) msg.low = lo;
           if (hi !== null) msg.high = hi;
         }
