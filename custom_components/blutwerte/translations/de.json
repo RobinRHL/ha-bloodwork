@@ -1,0 +1,301 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Blutwerte",
+        "description": "Eine Person anlegen, deren Blutwerte erfasst werden. Das Geschlecht bestimmt nur die Standard-Referenzbereiche.",
+        "data": {
+          "name": "Name",
+          "sex": "Geschlecht (für Referenzbereiche)",
+          "users": "Zugriff für Benutzer"
+        },
+        "data_description": {
+          "users": "Welche Home-Assistant-Benutzer diese Person in der Seitenleiste „Blutwerte“ sehen. Leer = alle. Administratoren sehen immer alles."
+        }
+      },
+      "reconfigure": {
+        "title": "Blutwerte",
+        "data": {
+          "sex": "Geschlecht (für Referenzbereiche)",
+          "users": "Zugriff für Benutzer"
+        },
+        "data_description": {
+          "users": "Leer = alle. Administratoren sehen immer alles."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Bitte einen gültigen Namen eingeben."
+    },
+    "abort": {
+      "already_configured": "Diese Person ist bereits eingerichtet.",
+      "reconfigure_successful": "Gespeichert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Befunde aus Datei importieren",
+        "description": "CSV- oder Excel-Datei (.xlsx) in das Feld ziehen oder auswählen. Erkannt werden das Langformat (Datum, Parameter, Messwert …) und das Breitformat (Datum + eine Spalte pro Wert). Im nächsten Schritt siehst du eine Vorschau, gespeichert wird erst nach Bestätigung.\n\n{details}",
+        "data": {
+          "file": "Datei",
+          "skip_duplicates": "Doppelte überspringen"
+        },
+        "data_description": {
+          "skip_duplicates": "Einträge mit gleichem Wert, Datum, Quelle und Messwert nicht erneut importieren."
+        }
+      },
+      "confirm": {
+        "title": "Vorschau",
+        "description": "{preview}\n\nMit **Absenden** werden die Einträge gespeichert."
+      }
+    },
+    "error": {
+      "import_failed": "Die Datei enthält Fehler, es wurde nichts gespeichert. Details stehen oben."
+    },
+    "abort": {
+      "imported": "{count} Einträge importiert.",
+      "nothing_new": "Nichts Neues – alle {duplicates} Einträge sind schon vorhanden."
+    }
+  },
+  "selector": {
+    "sex": {
+      "options": {
+        "maennlich": "Männlich",
+        "weiblich": "Weiblich",
+        "keine": "Keine Angabe (neutrale Bereiche)"
+      }
+    },
+    "source": {
+      "options": {
+        "labor": "Labor",
+        "geraet": "Messgerät (z. B. FORA)"
+      }
+    },
+    "marker": {
+      "options": {
+        "haemoglobin": "Hämoglobin (Hb)",
+        "haematokrit": "Hämatokrit (Hkt)",
+        "erythrozyten": "Erythrozyten",
+        "leukozyten": "Leukozyten",
+        "thrombozyten": "Thrombozyten",
+        "mcv": "MCV",
+        "mch": "MCH",
+        "mchc": "MCHC",
+        "ferritin": "Ferritin",
+        "eisen": "Eisen",
+        "transferrinsaettigung": "Transferrinsättigung",
+        "vitamin_d": "Vitamin D (25-OH)",
+        "vitamin_b12": "Vitamin B12",
+        "folsaeure": "Folsäure",
+        "tsh": "TSH",
+        "ft3": "fT3",
+        "ft4": "fT4",
+        "glukose": "Glukose (nüchtern)",
+        "hba1c": "HbA1c",
+        "keton": "β-Keton",
+        "cholesterin": "Gesamtcholesterin",
+        "ldl": "LDL-Cholesterin",
+        "hdl": "HDL-Cholesterin",
+        "triglyceride": "Triglyceride",
+        "kreatinin": "Kreatinin",
+        "egfr": "eGFR",
+        "harnsaeure": "Harnsäure",
+        "gpt": "GPT (ALT)",
+        "got": "GOT (AST)",
+        "ggt": "Gamma-GT",
+        "ck": "CK",
+        "crp": "CRP",
+        "natrium": "Natrium",
+        "kalium": "Kalium",
+        "calcium": "Calcium",
+        "magnesium": "Magnesium",
+        "testosteron": "Testosteron",
+        "psa": "PSA"
+      }
+    }
+  },
+  "services": {
+    "add_result": {
+      "name": "Befund eintragen",
+      "description": "Trägt einen Blutwert mit Datum der Blutabnahme ein.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Nur nötig, wenn mehrere Personen eingerichtet sind."
+        },
+        "marker": {
+          "name": "Wert",
+          "description": "Welcher Blutwert. Eigene Werte: Schlüssel eintippen, z. B. omega3_index."
+        },
+        "value": {
+          "name": "Messwert",
+          "description": "Der Zahlenwert vom Befund bzw. Messgerät."
+        },
+        "date": {
+          "name": "Datum der Blutabnahme",
+          "description": "Leer = heute."
+        },
+        "time": {
+          "name": "Uhrzeit",
+          "description": "Leer = 08:00."
+        },
+        "source": {
+          "name": "Quelle",
+          "description": "Labor oder eigenes Messgerät (z. B. FORA)."
+        },
+        "ref_low": {
+          "name": "Referenz unten (vom Befund)",
+          "description": "Optional: untere Grenze laut diesem Befund."
+        },
+        "ref_high": {
+          "name": "Referenz oben (vom Befund)",
+          "description": "Optional: obere Grenze laut diesem Befund."
+        },
+        "note": {
+          "name": "Notiz",
+          "description": "Optional, z. B. Labor, nüchtern, nach Training."
+        },
+        "marker_name": {
+          "name": "Name (nur eigener Wert)",
+          "description": "Anzeigename, wenn der Wert nicht im Katalog ist."
+        },
+        "unit": {
+          "name": "Einheit",
+          "description": "Pflicht bei eigenem Wert. Bei Katalogwerten nur zur Kontrolle."
+        }
+      }
+    },
+    "delete_result": {
+      "name": "Befund löschen",
+      "description": "Löscht alle Einträge eines Werts an einem Tag.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Nur nötig, wenn mehrere Personen eingerichtet sind."
+        },
+        "marker": {
+          "name": "Wert",
+          "description": "Welcher Blutwert. Eigene Werte: Schlüssel eintippen, z. B. omega3_index."
+        },
+        "date": {
+          "name": "Datum der Blutabnahme",
+          "description": "Leer = heute."
+        },
+        "source": {
+          "name": "Quelle",
+          "description": "Labor oder eigenes Messgerät (z. B. FORA)."
+        }
+      }
+    },
+    "set_reference_range": {
+      "name": "Referenzbereich setzen",
+      "description": "Legt den Normbereich eines Werts dauerhaft fest.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Nur nötig, wenn mehrere Personen eingerichtet sind."
+        },
+        "marker": {
+          "name": "Wert",
+          "description": "Welcher Blutwert. Eigene Werte: Schlüssel eintippen, z. B. omega3_index."
+        },
+        "low": {
+          "name": "Untere Grenze",
+          "description": "Leer lassen = keine untere Grenze. Beide leer = Standard wiederherstellen."
+        },
+        "high": {
+          "name": "Obere Grenze",
+          "description": "Leer lassen = keine obere Grenze. Beide leer = Standard wiederherstellen."
+        }
+      }
+    },
+    "list_results": {
+      "name": "Befunde auflisten",
+      "description": "Gibt alle gespeicherten Befunde zurück.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Nur nötig, wenn mehrere Personen eingerichtet sind."
+        },
+        "marker": {
+          "name": "Wert",
+          "description": "Welcher Blutwert. Eigene Werte: Schlüssel eintippen, z. B. omega3_index."
+        },
+        "source": {
+          "name": "Quelle",
+          "description": "Labor oder eigenes Messgerät (z. B. FORA)."
+        }
+      }
+    },
+    "import_file": {
+      "name": "Datei importieren",
+      "description": "Importiert Befunde aus einer CSV- oder Excel-Datei im Ordner /config/blutwerte/.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Nur nötig, wenn mehrere Personen eingerichtet sind."
+        },
+        "filename": {
+          "name": "Dateiname",
+          "description": "Datei im Ordner /config/blutwerte/ (CSV oder Excel .xlsx)."
+        },
+        "dry_run": {
+          "name": "Nur prüfen",
+          "description": "Datei prüfen und Vorschau zurückgeben, nichts speichern."
+        },
+        "skip_duplicates": {
+          "name": "Doppelte überspringen",
+          "description": "Einträge mit gleichem Wert, Datum, Quelle und Messwert nicht erneut importieren."
+        }
+      }
+    },
+    "export_file": {
+      "name": "Datei exportieren",
+      "description": "Schreibt alle Befunde als CSV in den Ordner /config/blutwerte/.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Nur nötig, wenn mehrere Personen eingerichtet sind."
+        },
+        "filename": {
+          "name": "Dateiname",
+          "description": "Datei im Ordner /config/blutwerte/ (CSV oder Excel .xlsx)."
+        }
+      }
+    },
+    "rebuild_statistics": {
+      "name": "Statistik neu aufbauen",
+      "description": "Schreibt die Verlaufsstatistik aus den gespeicherten Befunden neu.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Nur nötig, wenn mehrere Personen eingerichtet sind."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "entry_not_found": {
+      "message": "Die angegebene Person wurde nicht gefunden."
+    },
+    "no_entries": {
+      "message": "Es ist noch keine Person eingerichtet."
+    },
+    "entry_required": {
+      "message": "Mehrere Personen eingerichtet – bitte eine Person auswählen."
+    },
+    "unknown_marker": {
+      "message": "Unbekannter Wert '{marker}'. Für eigene Werte bitte Name und Einheit angeben."
+    },
+    "unit_mismatch": {
+      "message": "Einheit '{unit}' passt nicht zu '{marker}' (erwartet: {expected}). Bitte den Wert umrechnen."
+    },
+    "import_failed": {
+      "message": "Import abgebrochen, nichts gespeichert ({count} Fehler): {details}"
+    },
+    "nothing_deleted": {
+      "message": "Kein Eintrag für '{marker}' am {date} gefunden."
+    }
+  }
+}

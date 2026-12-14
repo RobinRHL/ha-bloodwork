@@ -1,0 +1,309 @@
+add_result:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: blutwerte
+    marker:
+      required: true
+      selector:
+        select:
+          options:
+          - haemoglobin
+          - haematokrit
+          - erythrozyten
+          - leukozyten
+          - thrombozyten
+          - mcv
+          - mch
+          - mchc
+          - ferritin
+          - eisen
+          - transferrinsaettigung
+          - vitamin_d
+          - vitamin_b12
+          - folsaeure
+          - tsh
+          - ft3
+          - ft4
+          - glukose
+          - hba1c
+          - keton
+          - cholesterin
+          - ldl
+          - hdl
+          - triglyceride
+          - kreatinin
+          - egfr
+          - harnsaeure
+          - gpt
+          - got
+          - ggt
+          - ck
+          - crp
+          - natrium
+          - kalium
+          - calcium
+          - magnesium
+          - testosteron
+          - psa
+          custom_value: true
+          translation_key: marker
+          mode: dropdown
+    value:
+      required: true
+      selector:
+        number:
+          mode: box
+          step: any
+    date:
+      selector:
+        date: {}
+    time:
+      selector:
+        time: {}
+    source:
+      default: labor
+      selector:
+        select:
+          options:
+          - labor
+          - geraet
+          translation_key: source
+    ref_low:
+      selector:
+        number:
+          mode: box
+          step: any
+    ref_high:
+      selector:
+        number:
+          mode: box
+          step: any
+    note:
+      selector:
+        text: {}
+    marker_name:
+      selector:
+        text: {}
+    unit:
+      selector:
+        text: {}
+delete_result:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: blutwerte
+    marker:
+      required: true
+      selector:
+        select:
+          options:
+          - haemoglobin
+          - haematokrit
+          - erythrozyten
+          - leukozyten
+          - thrombozyten
+          - mcv
+          - mch
+          - mchc
+          - ferritin
+          - eisen
+          - transferrinsaettigung
+          - vitamin_d
+          - vitamin_b12
+          - folsaeure
+          - tsh
+          - ft3
+          - ft4
+          - glukose
+          - hba1c
+          - keton
+          - cholesterin
+          - ldl
+          - hdl
+          - triglyceride
+          - kreatinin
+          - egfr
+          - harnsaeure
+          - gpt
+          - got
+          - ggt
+          - ck
+          - crp
+          - natrium
+          - kalium
+          - calcium
+          - magnesium
+          - testosteron
+          - psa
+          custom_value: true
+          translation_key: marker
+          mode: dropdown
+    date:
+      required: true
+      selector:
+        date: {}
+    source:
+      selector:
+        select:
+          options:
+          - labor
+          - geraet
+          translation_key: source
+set_reference_range:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: blutwerte
+    marker:
+      required: true
+      selector:
+        select:
+          options:
+          - haemoglobin
+          - haematokrit
+          - erythrozyten
+          - leukozyten
+          - thrombozyten
+          - mcv
+          - mch
+          - mchc
+          - ferritin
+          - eisen
+          - transferrinsaettigung
+          - vitamin_d
+          - vitamin_b12
+          - folsaeure
+          - tsh
+          - ft3
+          - ft4
+          - glukose
+          - hba1c
+          - keton
+          - cholesterin
+          - ldl
+          - hdl
+          - triglyceride
+          - kreatinin
+          - egfr
+          - harnsaeure
+          - gpt
+          - got
+          - ggt
+          - ck
+          - crp
+          - natrium
+          - kalium
+          - calcium
+          - magnesium
+          - testosteron
+          - psa
+          custom_value: true
+          translation_key: marker
+          mode: dropdown
+    low:
+      selector:
+        number:
+          mode: box
+          step: any
+    high:
+      selector:
+        number:
+          mode: box
+          step: any
+list_results:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: blutwerte
+    marker:
+      selector:
+        select:
+          options:
+          - haemoglobin
+          - haematokrit
+          - erythrozyten
+          - leukozyten
+          - thrombozyten
+          - mcv
+          - mch
+          - mchc
+          - ferritin
+          - eisen
+          - transferrinsaettigung
+          - vitamin_d
+          - vitamin_b12
+          - folsaeure
+          - tsh
+          - ft3
+          - ft4
+          - glukose
+          - hba1c
+          - keton
+          - cholesterin
+          - ldl
+          - hdl
+          - triglyceride
+          - kreatinin
+          - egfr
+          - harnsaeure
+          - gpt
+          - got
+          - ggt
+          - ck
+          - crp
+          - natrium
+          - kalium
+          - calcium
+          - magnesium
+          - testosteron
+          - psa
+          custom_value: true
+          translation_key: marker
+          mode: dropdown
+    source:
+      selector:
+        select:
+          options:
+          - labor
+          - geraet
+          translation_key: source
+import_file:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: blutwerte
+    filename:
+      required: true
+      example: befund_2026-12.csv
+      selector:
+        text: {}
+    dry_run:
+      default: false
+      selector:
+        boolean: {}
+    skip_duplicates:
+      default: true
+      selector:
+        boolean: {}
+export_file:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: blutwerte
+    filename:
+      example: export.csv
+      selector:
+        text: {}
+rebuild_statistics:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: blutwerte
