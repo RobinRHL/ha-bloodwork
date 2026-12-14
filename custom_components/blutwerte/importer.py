@@ -104,16 +104,25 @@ _EMPTY = {"", "-", "–", "—", "n.b.", "nb", "x"}
 
 
 def build_marker_lookup(custom: dict[str, dict]) -> dict[str, str]:
+    """Name -> Schlüssel. Reihenfolge: eigene Werte, dann Aliase, dann Katalog –
+    der Katalog gewinnt immer, damit alte eigene Werte keine Katalogwerte überdecken."""
     lookup: dict[str, str] = {}
-    for key, info in {**MARKERS, **custom}.items():
+
+    def add(key: str, info: dict) -> None:
         name = info["name"]
         lookup[norm(key)] = key
         lookup[norm(name)] = key
         lookup[norm(re.sub(r"\(.*?\)", "", name))] = key
         for inner in re.findall(r"\((.*?)\)", name):
             lookup.setdefault(norm(inner), key)
-    for alias, key in MARKER_ALIASES.items():
-        lookup.setdefault(alias, key)
+
+    for key, info in custom.items():
+        if key not in MARKERS:
+            add(key, info)
+    lookup.update(MARKER_ALIASES)
+    for key, info in MARKERS.items():
+        add(key, info)
+    lookup.update({a: k for a, k in MARKER_ALIASES.items() if a not in {norm(m) for m in MARKERS}})
     lookup.pop("", None)
     return lookup
 

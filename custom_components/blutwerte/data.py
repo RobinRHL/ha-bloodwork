@@ -67,6 +67,12 @@ class BlutwerteData:
         self.optimal = data.get("optimal", {})
         self.display_units = data.get("display_units", {})
         self.custom_markers = data.get("custom_markers", {})
+        # Migration aus 0.4: Einträge ohne Einheit bekommen die Einheit des damaligen
+        # eigenen Werts (sonst würde z. B. Lp(a) in g/l jetzt als mg/dl gelesen).
+        for r in self.results:
+            if not r.get("unit"):
+                cm = self.custom_markers.get(r["marker"])
+                r["unit"] = cm["unit"] if cm else (MARKERS.get(r["marker"]) or {}).get("unit")
 
     async def async_save(self) -> None:
         await self._store.async_save(
